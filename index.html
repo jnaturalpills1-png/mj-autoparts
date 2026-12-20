@@ -91,6 +91,15 @@ footer button { background: none; border: none; color: #888; cursor: pointer; fo
 .desc-row label{font-size:12px;font-weight:bold}
 .desc-row input{width:64px;padding:7px;border:1px solid var(--borde);border-radius:4px}
 #printArea{display:none}
+.f-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;font-size:14px}
+.f-grid label{display:block;font-weight:bold;margin-bottom:3px}
+.f-grid input,.f-grid select,.f-grid textarea{width:100%;padding:8px;border:1px solid var(--borde);border-radius:6px;font-size:15px;box-sizing:border-box;font-family:inherit}
+.f-full{grid-column:1/-1}
+#tblFact input{width:70px;padding:6px;border:1px solid var(--borde);border-radius:4px;font-size:14px}
+#tblFact td,#tblFact th{padding:5px 6px;border-bottom:1px solid #e2e8f0;font-size:13px;text-align:left;vertical-align:middle}
+.f-tot{text-align:right;font-size:15px;margin:8px 0;line-height:1.6}
+.tag-fac{background:#0b6e4f;color:#fff;border-radius:4px;padding:1px 6px;font-size:12px;font-weight:bold}
+@media (max-width:560px){.f-grid{grid-template-columns:1fr}}
 .e-fila input{width:70px}
 @media print{
   body>*:not(#printArea){display:none!important}
@@ -148,7 +157,8 @@ footer button { background: none; border: none; color: #888; cursor: pointer; fo
   <button class="btn-add" style="background:#718096" onclick="migrarPrecios()">Mover precios mayoristas (una sola vez)</button>
   <button class="btn-add" style="background:#e67e22" onclick="abrirPrecios()">⚡ Editar precios rápido</button>
   <button class="btn-add" style="background:#6b46c1" onclick="abrirEtiquetas()">🏷️ Imprimir etiquetas</button>
-  <button class="btn-add" style="background:#003366" onclick="abrirPedidos()">🧾 Pedidos</button>
+  <button class="btn-add" style="background:#0b6e4f" onclick="abrirFactura()">🧾 Nueva factura</button>
+  <button class="btn-add" style="background:#003366" onclick="abrirPedidos()">📋 Pedidos y facturas</button>
   <button class="btn-add" style="background:#2f855a" onclick="abrirInventario()">📦 Inventario</button>
   <button class="btn-add" style="background:#b7791f" onclick="abrirReportes('ventas')">📊 Ventas y reportes</button>
   <button class="btn-add" style="background:#c0392b" onclick="abrirReportes('cobrar')">💵 Por cobrar</button>
@@ -167,7 +177,7 @@ footer button { background: none; border: none; color: #888; cursor: pointer; fo
   <div class="grid-container" id="connectorGrid"></div>
 </main>
 
-<footer><button onclick="accesoAdmin()">🔑 Admin</button><br><small style="color:#999">Versión: correo en registro (25-nov-2026)</small></footer>
+<footer><button onclick="accesoAdmin()">🔑 Admin</button><br><small style="color:#999">Versión: facturas con rebaje de inventario (17-dic-2026)</small></footer>
 
 <div class="barra-pedido" id="barraPedido">
   <span id="barraTexto"></span>
@@ -280,7 +290,7 @@ footer button { background: none; border: none; color: #888; cursor: pointer; fo
 
 <div class="modal" id="modalPedidos">
   <div class="modal-content">
-    <h3>Pedidos recibidos</h3>
+    <h3>Pedidos y facturas</h3>
     <div class="hint" style="margin:4px 0 8px">Último S.O. No. usado: <input type="number" id="ultimoSO" min="0" style="width:90px;padding:6px" onchange="guardarUltimoSO(this.value)"> <small>(el próximo pedido que confirmes seguirá desde ahí)</small></div>
     <div id="listaPedidos"></div>
     <div class="modal-buttons"><button class="btn" style="background:#718096" onclick="cerrar('modalPedidos')">Cerrar</button></div>
@@ -346,6 +356,43 @@ footer button { background: none; border: none; color: #888; cursor: pointer; fo
       <button class="btn" style="background:#6b46c1" onclick="imprimirEtiquetas()">Imprimir</button>
       <button class="btn" style="background:#e53e3e" onclick="edEtiq={};tablaEtiq()">Limpiar</button>
       <button class="btn" style="background:#718096" onclick="cerrar('modalEtiq')">Cerrar</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="modalFact">
+  <div class="modal-content modal-wide">
+    <h3>🧾 Nueva factura</h3>
+    <div class="f-grid">
+      <div class="f-full"><label>Cliente</label><select id="fCli" onchange="factCliente()"></select></div>
+      <div id="fDetal" class="f-full" style="display:grid;grid-template-columns:1fr 1fr;gap:8px 12px">
+        <div><label>Nombre o negocio</label><input type="text" id="fNombre" placeholder="Ej. Taller Rivera"></div>
+        <div><label>Teléfono</label><input type="tel" id="fTel" placeholder="787-000-0000"></div>
+      </div>
+      <div class="f-full"><label>Dirección (opcional)</label><input type="text" id="fDir" placeholder="Ej. Calle 5 #12, Caguas PR 00725"></div>
+      <div><label>Fecha</label><input type="date" id="fFecha"></div>
+      <div><label>Términos</label><select id="fTerm" onchange="factTerm()"><option>Contado</option><option>Net 15</option><option>Net 30</option></select></div>
+      <div><label>IVU</label><select id="fIvu" onchange="factPintar()"><option value="11.5">11.5%</option><option value="10.5">10.5%</option><option value="0">Sin IVU (exento)</option></select></div>
+      <div><label>Factura número</label><input type="number" id="fNum" min="1" inputmode="numeric"><small class="hint">Sale el próximo solo; puedes escribir otro.</small></div>
+    </div>
+    <div class="inv-bar" style="margin-top:12px">
+      <input type="text" id="fCod" list="fCodes" placeholder="Código de la pieza (o escanéalo) y Enter" autocomplete="off" style="flex:1;min-width:180px">
+      <input type="number" id="fCant" value="1" min="1" style="width:70px" title="Cantidad">
+      <button class="btn" style="background:#003366" onclick="factAgregar()">Añadir</button>
+      <datalist id="fCodes"></datalist>
+    </div>
+    <div class="inv-bar">
+      <input type="text" id="fMDesc" placeholder="Línea manual: descripción (pieza o servicio fuera del catálogo)" style="flex:1;min-width:180px">
+      <input type="number" id="fMCant" value="1" min="1" style="width:70px" title="Cantidad">
+      <input type="number" id="fMPrecio" min="0" step="0.01" placeholder="Precio" style="width:95px">
+      <button class="btn" style="background:#6b46c1" onclick="factManual()">+ Línea manual</button>
+    </div>
+    <div style="overflow:auto;max-height:34vh"><table id="tblFact" style="width:100%;border-collapse:collapse"></table></div>
+    <div class="f-tot" id="fTot"></div>
+    <div class="inv-bar" id="fPagoBar"><label style="font-size:14px"><input type="checkbox" id="fPagado" checked> Cobrado ahora</label> <select id="fMetodo"></select></div>
+    <div class="f-grid"><div class="f-full"><label>Nota en la factura (opcional)</label><input type="text" id="fNota" placeholder="Ej. Gracias por su compra"></div></div>
+    <div class="modal-buttons">
+      <button class="btn" style="background:#28a745" id="btnGuardarFact" onclick="guardarFactura()">Guardar factura y rebajar inventario</button>
+      <button class="btn" style="background:#718096" onclick="cerrar('modalFact')">Cancelar</button>
     </div>
   </div>
 </div>
@@ -892,8 +939,9 @@ const fechaCorta = iso => { try { const d = new Date(iso); return (d.getMonth() 
 const NEG = { nombre: 'M&amp;J Distributors Inc', lineas: ['Hc 01-Box 2617', 'PR 00707', 'R-0066720-0013', '7874440533'], email: 'jnaturalpills1@gmail.com' };
 function htmlRecibo(p, fmt) {
   fmt = fmt || fmtRecibo();
-  const c = p.cliente, num = p.so != null ? p.so : p.num;
-  const quien = c ? esc(c.nombre) + (c.negocio ? '<br>' + esc(c.negocio) : '') + (c.telefono ? '<br>' + esc(c.telefono) : '') : 'Cliente al detal';
+  const c = p.cliente, esFac = p.tipo === 'factura', num = esFac ? p.factura : (p.so != null ? p.so : p.num);
+  const quien = c ? esc(c.nombre) + (c.negocio && c.negocio !== c.nombre ? '<br>' + esc(c.negocio) : '') + (c.dir ? '<br>' + esc(c.dir) : '') + (c.telefono ? '<br>' + esc(c.telefono) : '') : 'Cliente al detal';
+  const pag = esFac ? pagadoDe(p) : 0, bal = esFac ? saldoDe(p) : 0;
   const nota = p.sinPrecio ? p.sinPrecio + ' pieza(s) sin precio (consultar): no incluidas en el total.' : '';
   if (fmt === 'ticket') {
     const sep = '<div style="border-top:1px dashed #000;margin:7px 0"></div>';
@@ -901,11 +949,13 @@ function htmlRecibo(p, fmt) {
     const L = (p.lineas || []).map(l => `<div style="margin-top:5px"><div><b>${esc(l.codigo)}</b> ${esc(l.desc)}</div>${fila(l.n + ' x ' + (l.pu == null ? 'consultar' : n2(l.pu)), l.sub == null ? '-' : n2(l.sub))}</div>`).join('');
     return `<div style="font-family:'Courier New',Courier,monospace;color:#000;background:#fff;width:72mm;max-width:100%;margin:0 auto;padding:6px;font-size:12px;line-height:1.3">
       <div style="text-align:center"><b style="font-size:14px">${NEG.nombre}</b><br>${NEG.lineas.join('<br>')}</div>${sep}
-      <div style="text-align:center"><b>SALES ORDER</b></div>
-      <div>S.O. No. ${esc(num)}<br>${esc(fechaCorta(p.fecha))}</div>
+      <div style="text-align:center"><b>${esFac ? 'INVOICE' : 'SALES ORDER'}</b></div>
+      <div>${esFac ? 'Invoice #' : 'S.O. No.'} ${esc(num)}<br>${esc(fechaCorta(p.fecha))}${esFac ? '<br>Terms: ' + esc(p.terminos || 'Contado') + (p.vence ? ' · Due ' + esc(fechaCorta(p.vence)) : '') : ''}</div>
       <div style="margin-top:4px">${quien}</div>${sep}${L}${sep}
       ${fila('IVU ' + n2(p.ivuPct) + '%', n2(p.ivu))}
       ${fila('TOTAL', '$' + n2(p.total), 'font-size:15px;font-weight:bold;margin-top:3px')}
+      ${esFac ? fila('Pagado', '$' + n2(pag)) + fila('BALANCE', '$' + n2(bal), 'font-weight:bold') : ''}
+      ${p.notaFactura ? `<div style="margin-top:4px">${esc(p.notaFactura)}</div>` : ''}
       ${nota ? `<div style="font-size:11px;color:#b00;margin-top:4px">${nota}</div>` : ''}${sep}
       <div style="text-align:center">${p.vendido ? 'Gracias por su compra.' : 'Sujeto a disponibilidad. Gracias.'}</div>
       <div style="text-align:center;font-size:11px">${NEG.email}</div></div>`;
@@ -919,20 +969,21 @@ function htmlRecibo(p, fmt) {
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">
       <div style="font-size:18px;line-height:1.38">${NEG.nombre}<br>${NEG.lineas.join('<br>')}</div>
       <div>
-        <div style="${SAN};font-size:34px;font-weight:bold;text-align:right;line-height:1.1">Sales Order</div>
+        <div style="${SAN};font-size:34px;font-weight:bold;text-align:right;line-height:1.1">${esFac ? 'Invoice' : 'Sales Order'}</div>
         <table style="border-collapse:collapse;margin-top:12px;margin-left:auto;border:2px solid #000">
-          <tr><td style="${SAN};border-right:1px solid #000;border-bottom:1px solid #000;padding:10px 26px;font-size:14px;text-align:center">Date</td><td style="${SAN};border-bottom:1px solid #000;padding:10px 26px;font-size:14px;text-align:center">S.O. No.</td></tr>
-          <tr><td style="border-right:1px solid #000;padding:10px 12px;font-size:13px;text-align:center">${esc(fechaCorta(p.fecha))}</td><td style="padding:10px 12px;font-size:13px;text-align:center">${esc(num)}</td></tr></table>
+          <tr><td style="${SAN};border-right:1px solid #000;border-bottom:1px solid #000;padding:10px 26px;font-size:14px;text-align:center">Date</td><td style="${SAN};border-bottom:1px solid #000;padding:10px 26px;font-size:14px;text-align:center">${esFac ? 'Invoice #' : 'S.O. No.'}</td>${esFac ? `<td style="${SAN};border-left:1px solid #000;border-bottom:1px solid #000;padding:10px 26px;font-size:14px;text-align:center">Terms</td>` : ''}</tr>
+          <tr><td style="border-right:1px solid #000;padding:10px 12px;font-size:13px;text-align:center">${esc(fechaCorta(p.fecha))}</td><td style="padding:10px 12px;font-size:13px;text-align:center">${esc(num)}</td>${esFac ? `<td style="border-left:1px solid #000;padding:10px 12px;font-size:13px;text-align:center">${esc(p.terminos || 'Contado')}</td>` : ''}</tr></table>
       </div>
     </div>
-    <div style="border:2px solid #000;width:46%;margin:26px 0 0 5%"><div style="${SAN};font-size:14px;padding:8px 20px;border-bottom:2px solid #000">Name / Address</div><div style="font-size:13px;padding:5px 6px;min-height:96px;line-height:1.25">${quien}</div></div>
+    <div style="border:2px solid #000;width:46%;margin:26px 0 0 5%"><div style="${SAN};font-size:14px;padding:8px 20px;border-bottom:2px solid #000">${esFac ? 'Bill To' : 'Name / Address'}</div><div style="font-size:13px;padding:5px 6px;min-height:96px;line-height:1.25">${quien}</div></div>
     <table style="width:100%;border-collapse:collapse;border:2px solid #000;margin-top:56px;height:470px">
-      <thead><tr style="background:#e6e6e6;${SAN}"><th style="${th};width:15%">Item</th><th style="${th};width:40%">Description</th><th style="${th};width:15%">Ordered</th><th style="${th};width:15%">Rate</th><th style="${th};width:15%;border-right:0">Amount</th></tr></thead>
+      <thead><tr style="background:#e6e6e6;${SAN}"><th style="${th};width:15%">Item</th><th style="${th};width:40%">Description</th><th style="${th};width:15%">${esFac ? 'Quantity' : 'Ordered'}</th><th style="${th};width:15%">Rate</th><th style="${th};width:15%;border-right:0">Amount</th></tr></thead>
       <tbody>${filas}<tr><td style="${td}"></td><td style="${td}">IVU</td><td style="${td}"></td><td style="${td};text-align:right">${n2(p.ivuPct)}%</td><td style="${td};text-align:right;border-right:0">${n2(p.ivu)}</td></tr>
       <tr style="height:100%"><td style="border-right:1px solid #000"></td><td style="border-right:1px solid #000"></td><td style="border-right:1px solid #000"></td><td style="border-right:1px solid #000"></td><td></td></tr></tbody></table>
     <table style="width:100%;border-collapse:collapse;margin-top:-2px"><tr>
-      <td style="width:63%;border:2px solid #000;padding:6px 10px;font-size:11px;color:#b00;vertical-align:top">${nota}</td>
+      <td style="width:63%;border:2px solid #000;padding:6px 10px;font-size:11px;vertical-align:top">${p.notaFactura ? '<div style="font-size:13px">' + esc(p.notaFactura) + '</div>' : ''}${esFac && p.vence ? '<div style="font-size:13px">Due date: ' + esc(fechaCorta(p.vence)) + '</div>' : ''}<span style="color:#b00">${nota}</span></td>
       <td style="border:2px solid #000;padding:8px 16px;height:52px"><div style="display:flex;justify-content:space-between;align-items:flex-start"><span style="${SAN};font-size:26px;font-weight:bold;line-height:1.3">Total</span><span style="font-size:13px">$${n2(p.total)}</span></div></td></tr></table>
+    ${esFac ? `<table style="margin-left:63%;width:37%;border-collapse:collapse;margin-top:-2px;border:2px solid #000;border-top:0;font-size:13px"><tr><td style="${SAN};padding:6px 16px">Payments/Credits</td><td style="padding:6px 16px;text-align:right">-$${n2(pag)}</td></tr><tr><td style="${SAN};padding:6px 16px;font-weight:bold;border-top:1px solid #000">Balance Due</td><td style="padding:6px 16px;text-align:right;font-weight:bold;border-top:1px solid #000">$${n2(bal)}</td></tr></table>` : ''}
     <table style="margin-left:34%;width:29%;border-collapse:collapse;margin-top:-2px;border:2px solid #000;border-top:0"><tr><td style="${SAN};font-size:14px;text-align:center;padding:9px 6px;border-bottom:2px solid #000">E-mail</td></tr><tr><td style="font-size:13px;text-align:center;padding:9px 6px">${NEG.email}</td></tr></table>
     ${p.vendido ? '' : '<div style="font-size:11px;color:#444;margin-top:10px;text-align:center">Pedido sujeto a confirmación de disponibilidad.</div>'}
   </div>`;
@@ -971,10 +1022,10 @@ function abrirPedidos() {
     const l = []; sn.forEach(c => { l.unshift(Object.assign({ _k: c.key }, c.val())); });
     pedidosCache = l;
     $('listaPedidos').innerHTML = l.length ? l.map((p, i) => `
-      <div class="cli-row"><b>${esc(p.num)}</b> · ${esc(fechaTxt(p.fecha))}<br>
+      <div class="cli-row">${p.tipo === 'factura' ? '<span class="tag-fac">FACTURA ' + esc(p.factura) + '</span>' : '<b>' + esc(p.num) + '</b>'} · ${esc(fechaTxt(p.fecha))}<br>
       ${esc(p.cliente ? p.cliente.nombre + ' (nivel ' + p.cliente.nivel + ')' : 'Cliente al detal')} · <b>${money(p.total)}</b><br>
-      ${p.vendido ? '<span class="st-ok"><b>✅ Vendido</b> (inventario descontado)</span> · ' + (saldoDe(p) > 0.004 ? '<b style="color:#c0392b">Saldo ' + money(saldoDe(p)) + '</b> <button class="link" onclick="abrirReportes(\'cobrar\')">Cobrar</button>' : '<b style="color:#1e7e34">Pagado</b>') + '<br>' : '<button class="btn" style="background:#28a745;padding:6px 10px;margin:4px 0" onclick="confirmarVenta(' + i + ')">Confirmar venta (descuenta inventario)</button><br>'}
-      <button class="link" onclick="verRecibo(pedidosCache[${i}])">Ver recibo</button>
+      ${p.vendido ? '<span class="st-ok"><b>✅ ' + (p.tipo === 'factura' ? 'Facturado' : 'Vendido') + '</b> (inventario descontado)</span> · ' + (saldoDe(p) > 0.004 ? '<b style="color:#c0392b">Saldo ' + money(saldoDe(p)) + '</b> <button class="link" onclick="abrirReportes(\'cobrar\')">Cobrar</button>' : '<b style="color:#1e7e34">Pagado</b>') + '<br>' : '<button class="btn" style="background:#28a745;padding:6px 10px;margin:4px 0" onclick="confirmarVenta(' + i + ')">Confirmar venta (descuenta inventario)</button><br>'}
+      <button class="link" onclick="verRecibo(pedidosCache[${i}])">${p.tipo === 'factura' ? 'Ver factura' : 'Ver recibo'}</button>
       <button class="link" onclick="borrarPedido('${esc(p._k)}')">Eliminar</button></div>`).join('') : '<p>Aún no hay pedidos guardados.</p>';
     $('modalPedidos').style.display = 'flex';
   }).catch(e => alert('Error: ' + e.message + '\n(Revisa que las reglas de Firebase incluyan "pedidos".)'));
@@ -1034,8 +1085,8 @@ function pintarVentas() {
 }
 function csvVentas() {
   const v = ventasRango(); if (!v.length) { alert('No hay ventas en este período.'); return; }
-  const f = [['S.O.', 'Pedido', 'Fecha venta', 'Cliente', 'Subtotal', 'IVU %', 'IVU', 'Total', 'Cobrado', 'Saldo']];
-  v.forEach(p => f.push([p.so != null ? p.so : '', p.num, fechaTxt(fVenta(p)), quienDe(p), n0(p.subtotal).toFixed(2), p.ivuPct, n0(p.ivu).toFixed(2), n0(p.total).toFixed(2), pagadoDe(p).toFixed(2), saldoDe(p).toFixed(2)]));
+  const f = [['S.O.', 'Factura', 'Pedido', 'Fecha venta', 'Cliente', 'Subtotal', 'IVU %', 'IVU', 'Total', 'Cobrado', 'Saldo']];
+  v.forEach(p => f.push([p.so != null ? p.so : '', p.factura != null ? p.factura : '', p.num, fechaTxt(fVenta(p)), quienDe(p), n0(p.subtotal).toFixed(2), p.ivuPct, n0(p.ivu).toFixed(2), n0(p.total).toFixed(2), pagadoDe(p).toFixed(2), saldoDe(p).toFixed(2)]));
   csvDescargar('ventas-mj-' + hoyISO() + '.csv', f);
 }
 function pintarCobrar() {
@@ -1043,7 +1094,7 @@ function pintarCobrar() {
   const tot = r2(v.reduce((a, p) => a + saldoDe(p), 0)), gr = agrupar(v, quienDe);
   $('repCuerpo').innerHTML = `<div class="rep-cards"><div><small>Pedidos con saldo</small><b>${v.length}</b></div><div><small>Total por cobrar</small><b style="color:#c0392b">${money(tot)}</b></div></div>` +
     (v.length ? Object.entries(gr).map(([k, a]) => `<h4>${esc(k)} · debe ${money(a.reduce((s, p) => s + saldoDe(p), 0))}</h4>` + a.map(p => { const i = repPedidos.indexOf(p), dias = Math.floor((Date.now() - new Date(fVenta(p)).getTime()) / 864e5);
-      return `<div class="cli-row">S.O. ${esc(p.so != null ? p.so : p.num)} · ${esc(fechaTxt(fVenta(p)))} · <b>${dias} día(s)</b><br>Total ${money(p.total)} · Cobrado ${money(pagadoDe(p))} · <b style="color:#c0392b">Saldo ${money(saldoDe(p))}</b>
+      return `<div class="cli-row">${p.tipo === 'factura' ? 'Factura ' + esc(p.factura) : 'S.O. ' + esc(p.so != null ? p.so : p.num)} · ${esc(fechaTxt(fVenta(p)))} · <b>${dias} día(s)</b><br>Total ${money(p.total)} · Cobrado ${money(pagadoDe(p))} · <b style="color:#c0392b">Saldo ${money(saldoDe(p))}</b>${p.vence ? ' · vence ' + esc(fechaCorta(p.vence)) : ''} <button class="link" onclick="verRecibo(repPedidos[${i}])">Ver</button>
         ${Object.values(p.pagos || {}).map(x => `<br><small>↳ ${money(x.monto)} ${esc(x.metodo || '')} (${esc(fechaTxt(x.fecha))})</small>`).join('')}
         <div class="inv-bar" style="margin-top:6px"><input type="number" step="0.01" min="0" id="pg${i}" value="${saldoDe(p).toFixed(2)}" style="width:100px"><select id="pm${i}">${METODOS.map(m => '<option>' + m + '</option>').join('')}</select><button class="btn" style="background:#28a745;padding:6px 10px" onclick="registrarPago(${i})">Registrar pago</button></div></div>`; }).join('')).join('') + '<div class="modal-buttons"><button class="btn" style="background:#2f855a" onclick="csvCobrar()">Descargar por cobrar (Excel/CSV)</button></div>' : '<p>🎉 No hay saldos pendientes.</p>');
 }
@@ -1057,8 +1108,8 @@ function registrarPago(i) {
   }).catch(e => alert('Error: ' + e.message));
 }
 function csvCobrar() {
-  const f = [['Cliente', 'S.O.', 'Fecha venta', 'Días', 'Total', 'Cobrado', 'Saldo']];
-  repPedidos.filter(p => p.vendido && saldoDe(p) > 0.004).forEach(p => f.push([quienDe(p), p.so != null ? p.so : p.num, fechaTxt(fVenta(p)), Math.floor((Date.now() - new Date(fVenta(p)).getTime()) / 864e5), n0(p.total).toFixed(2), pagadoDe(p).toFixed(2), saldoDe(p).toFixed(2)]));
+  const f = [['Cliente', 'Documento', 'Fecha venta', 'Días', 'Total', 'Cobrado', 'Saldo']];
+  repPedidos.filter(p => p.vendido && saldoDe(p) > 0.004).forEach(p => f.push([quienDe(p), p.tipo === 'factura' ? 'Factura ' + p.factura : 'S.O. ' + (p.so != null ? p.so : p.num), fechaTxt(fVenta(p)), Math.floor((Date.now() - new Date(fVenta(p)).getTime()) / 864e5), n0(p.total).toFixed(2), pagadoDe(p).toFixed(2), saldoDe(p).toFixed(2)]));
   csvDescargar('por-cobrar-mj-' + hoyISO() + '.csv', f);
 }
 function pintarRespaldo() {
@@ -1181,6 +1232,120 @@ function imprimirEtiquetas() {
   let st = $('pageStyle'); if (!st) { st = document.createElement('style'); st.id = 'pageStyle'; document.head.appendChild(st); }
   st.textContent = '@page{size:' + W + 'mm ' + H + 'mm;margin:0}';
   $('printArea').innerHTML = html; window.print();
+}
+
+// ---------- Facturas (hechas por el administrador; rebajan inventario) ----------
+const FACT_INICIO = 1001; // primera factura si nunca se ha usado la numeración
+let fLineas = [], fClientes = [], fUltima = null, guardandoFact = false;
+const fCliSel = () => fClientes.find(x => x.id === $('fCli').value) || null;
+function precioPara(c, nivel) { const m = nivel ? (pm[nivel] || {})[c.id] : ''; return num(m || c.precio); }
+function abrirFactura() {
+  if (!esAdmin()) { alert('Entra como administrador primero.'); return; }
+  fLineas = []; ['fNombre', 'fTel', 'fDir', 'fNota', 'fCod', 'fMDesc', 'fMPrecio'].forEach(i => $(i).value = ''); $('fCant').value = 1;
+  $('fFecha').value = hoyISO(); $('fTerm').value = 'Contado'; $('fPagado').checked = true;
+  $('fMetodo').innerHTML = METODOS.map(m => '<option>' + m + '</option>').join('');
+  $('fCodes').innerHTML = catalogo.map(c => `<option value="${esc(c.codigo)}">${esc(desc(c))}</option>`).join('');
+  firebase.database().ref('config/ultimaFactura').once('value').then(sn => { fUltima = sn.val(); $('fNum').value = (fUltima == null ? FACT_INICIO - 1 : +fUltima) + 1; }).catch(() => { $('fNum').value = ''; });
+  refClientes.once('value').then(sn => {
+    fClientes = Object.values(sn.val() || {}).sort((a, b) => (a.negocio || a.nombre || '').localeCompare(b.negocio || b.nombre || ''));
+    $('fCli').innerHTML = '<option value="">Cliente al detal / otro (escribir nombre)</option>' + fClientes.map(c => `<option value="${esc(c.id)}">${esc(c.negocio || c.nombre)}${c.negocio ? ' - ' + esc(c.nombre) : ''} · ${c.nivel ? 'Mayorista ' + c.nivel : 'detal (sin aprobar)'}</option>`).join('');
+    factCliente();
+  }).catch(() => { $('fCli').innerHTML = '<option value="">Cliente al detal / otro (escribir nombre)</option>'; factCliente(); });
+  $('modalFact').style.display = 'flex'; setTimeout(() => $('fCod').focus(), 150);
+}
+function factCliente() {
+  const c = fCliSel();
+  $('fDetal').style.display = c ? 'none' : 'grid';
+  $('fIvu').value = String(c && c.ivu != null ? +c.ivu : ivuGlobal);
+  fLineas.forEach(l => { if (!l.manual) { const cat = catalogo.find(x => x.id === l.id); if (cat) l.pu = precioPara(cat, c ? +c.nivel : 0); } });
+  factPintar();
+}
+function factManual() {
+  const d = $('fMDesc').value.trim(), n = Math.max(1, parseInt($('fMCant').value) || 1), pr = $('fMPrecio').value;
+  if (!d) { alert('Escribe la descripción de la línea.'); $('fMDesc').focus(); return; }
+  fLineas.push({ id: null, codigo: '', desc: d, n, pu: pr === '' ? null : Math.max(0, Math.round(+pr * 100) / 100), manual: true });
+  $('fMDesc').value = ''; $('fMPrecio').value = ''; $('fMCant').value = 1; factPintar(); $('fMDesc').focus();
+}
+$('fMPrecio').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); factManual(); } });
+function factTerm() { $('fPagado').checked = $('fTerm').value === 'Contado'; }
+function factAgregar() {
+  const cod = $('fCod').value.trim(), n = Math.max(1, parseInt($('fCant').value) || 1);
+  if (!cod) return;
+  const c = buscarPieza(cod);
+  if (!c) { beep(false); toast('No encontré la pieza "' + cod + '" en el catálogo.'); $('fCod').select(); return; }
+  const cl = fCliSel(), ya = fLineas.find(l => l.id === c.id);
+  if (ya) ya.n += n; else fLineas.push({ id: c.id, codigo: c.codigo || '', desc: desc(c), n, pu: precioPara(c, cl ? +cl.nivel : 0), manual: false });
+  beep(true); $('fCod').value = ''; $('fCant').value = 1; factPintar(); $('fCod').focus();
+}
+function factTotales() {
+  let sub = 0, sin = 0;
+  const lineas = fLineas.map(l => { const st = l.pu == null ? null : Math.round(l.pu * l.n * 100) / 100; if (st === null) sin++; else sub += st;
+    return { codigo: l.codigo, desc: l.desc, n: l.n, precio: l.pu == null ? '' : money(l.pu), pu: l.pu, sub: st }; });
+  const pct = +$('fIvu').value || 0, subtotal = Math.round(sub * 100) / 100, ivu = Math.round(subtotal * pct) / 100;
+  return { lineas, subtotal, ivuPct: pct, ivu, total: Math.round((subtotal + ivu) * 100) / 100, sinPrecio: sin };
+}
+function factPintar() {
+  $('tblFact').innerHTML = fLineas.length ? '<tr><th>Código</th><th>Descripción</th><th>Existencia</th><th>Cant.</th><th>Precio</th><th>Importe</th><th></th></tr>' + fLineas.map((l, i) => {
+    const iv = l.id ? inv[l.id] : null, ex = iv && iv.cant != null ? +iv.cant : null, poco = ex != null && l.n > ex;
+    return `<tr><td><b>${l.id ? esc(l.codigo) : '<i style="color:#6b46c1">manual</i>'}</b></td><td>${esc(l.desc)}</td>` +
+      `<td style="color:${ex == null ? '#999' : poco ? '#c0392b' : '#2f855a'};font-weight:bold">${!l.id ? '—' : ex == null ? 'sin contar' : ex}${poco ? ' ⚠' : ''}</td>` +
+      `<td><input type="number" min="1" data-i="${i}" data-k="n" value="${l.n}"></td>` +
+      `<td><input type="number" min="0" step="0.01" data-i="${i}" data-k="pu" value="${l.pu == null ? '' : l.pu.toFixed(2)}" placeholder="precio"></td>` +
+      `<td>${l.pu == null ? '-' : money(l.pu * l.n)}</td><td><button class="link" style="color:#e53e3e" data-i="${i}" data-k="del">Quitar</button></td></tr>`;
+  }).join('') : '<tr><td style="color:#718096">Añade piezas por código, escaneando o escogiendo de la lista.</td></tr>';
+  const t = factTotales();
+  $('fTot').innerHTML = fLineas.length ? `Subtotal: ${money(t.subtotal)}<br>IVU (${t.ivuPct}%): ${money(t.ivu)}<br><b style="font-size:18px">Total: ${money(t.total)}</b>` + (t.sinPrecio ? `<br><small style="color:#c0392b">${t.sinPrecio} pieza(s) sin precio</small>` : '') : '';
+}
+$('fCod').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); factAgregar(); } });
+$('tblFact').addEventListener('change', e => {
+  const i = e.target.dataset.i, k = e.target.dataset.k; if (i == null || !fLineas[i]) return;
+  if (k === 'n') fLineas[i].n = Math.max(1, parseInt(e.target.value) || 1);
+  if (k === 'pu') { fLineas[i].pu = e.target.value === '' ? null : Math.max(0, Math.round(+e.target.value * 100) / 100); fLineas[i].manual = true; }
+  factPintar();
+});
+$('tblFact').addEventListener('click', e => { const b = e.target.closest('[data-k="del"]'); if (b) { fLineas.splice(+b.dataset.i, 1); factPintar(); } });
+function guardarFactura() {
+  if (guardandoFact) return;
+  if (!fLineas.length) { alert('Añade al menos una pieza.'); return; }
+  const cl = fCliSel(), nombre = cl ? (cl.nombre || '') : $('fNombre').value.trim();
+  if (!cl && !nombre && !confirm('No escribiste el nombre del cliente. ¿Guardar como "Cliente al detal"?')) return;
+  const t = factTotales();
+  if (t.sinPrecio && !confirm(t.sinPrecio + ' pieza(s) no tienen precio y no se cobrarán. ¿Seguir?')) return;
+  const nfEscrito = parseInt($('fNum').value);
+  if ($('fNum').value !== '' && !(nfEscrito > 0)) { alert('El número de factura no es válido.'); return; }
+  const sinConteo = fLineas.filter(l => l.id && !(inv[l.id] && inv[l.id].cant != null)), cortas = fLineas.filter(l => inv[l.id] && inv[l.id].cant != null && l.n > +inv[l.id].cant);
+  let msg = '¿Guardar la factura por ' + money(t.total) + ' y rebajar del inventario?\n\n' + fLineas.map(l => '• ' + l.n + ' x ' + (l.codigo || l.desc + ' (manual)')).join('\n');
+  if (cortas.length) msg += '\n\n⚠ Facturas más de lo que hay en existencia de: ' + cortas.map(l => l.codigo + ' (hay ' + inv[l.id].cant + ')').join(', ') + '. La existencia quedará en negativo.';
+  if (sinConteo.length) msg += '\n\n(Sin existencia contada, no se rebajan: ' + sinConteo.map(l => l.codigo).join(', ') + ')';
+  if (!confirm(msg)) return;
+  guardandoFact = true; $('btnGuardarFact').disabled = true;
+  const hoy = hoyISO(), fd = $('fFecha').value || hoy, fecha = fd === hoy ? new Date().toISOString() : new Date(fd + 'T12:00:00').toISOString();
+  const term = $('fTerm').value, dias = { 'Net 15': 15, 'Net 30': 30 }[term] || 0;
+  const vence = dias ? (d => { d.setDate(d.getDate() + dias); return d.toISOString(); })(new Date(fd + 'T12:00:00')) : null;
+  const fin = () => { guardandoFact = false; $('btnGuardarFact').disabled = false; };
+  const yaUsado = nfEscrito > 0 ? firebase.database().ref('pedidos').orderByChild('factura').equalTo(nfEscrito).once('value').then(sn => sn.exists()) : Promise.resolve(false);
+  yaUsado.then(usado => {
+    if (usado && !confirm('Ya existe una factura con el número ' + nfEscrito + '. ¿Guardar otra con el mismo número?')) throw new Error('cancelada');
+    return firebase.database().ref('config/ultimaFactura').transaction(v => { const u = v == null ? FACT_INICIO - 1 : +v; return nfEscrito > 0 ? Math.max(u, nfEscrito) : u + 1; });
+  }).then(r => {
+    if (!r.committed) throw new Error('No se pudo asignar el número de factura');
+    const nf = nfEscrito > 0 ? nfEscrito : +r.snapshot.val(), k = firebase.database().ref('pedidos').push().key;
+    const p = Object.assign({ tipo: 'factura', factura: nf, num: 'F-' + nf, fecha, fechaVenta: fecha, vendido: true, terminos: term, vence,
+      cliente: cl ? { id: cl.id, nombre: cl.nombre || '', negocio: cl.negocio || '', telefono: cl.telefono || '', nivel: +cl.nivel || 0, dir: $('fDir').value.trim() }
+                  : { nombre: nombre || 'Cliente al detal', negocio: '', telefono: $('fTel').value.trim(), nivel: 0, dir: $('fDir').value.trim() },
+      notaFactura: $('fNota').value.trim() }, t);
+    if ($('fPagado').checked && t.total > 0) p.pagos = { p1: { monto: t.total, metodo: $('fMetodo').value, fecha } };
+    return refRoot.child('pedidos/' + k).set(p).then(() =>
+      Promise.allSettled(fLineas.filter(l => inv[l.id] && inv[l.id].cant != null).map(l => moverStock(l.id, -l.n, 'salida', 'factura ' + nf, { factura: nf })))
+    ).then(res => {
+      fin(); cerrar('modalFact');
+      const fallos = res.filter(x => x.status === 'rejected').length;
+      const bajos = fLineas.filter(l => ['low', 'out'].includes(estadoInv(l.id))).map(l => l.codigo);
+      if (fallos) alert('La factura ' + nf + ' se guardó, pero ' + fallos + ' pieza(s) no se pudieron rebajar del inventario. Revísalas en 📦 Inventario.');
+      else toast('✔ Factura ' + nf + ' guardada e inventario rebajado.' + (bajos.length ? ' ⚠️ Poco inventario: ' + bajos.join(', ') : ''));
+      alertaInv(); fLineas = []; verRecibo(Object.assign({ _k: k }, p));
+    });
+  }).catch(e => { fin(); if (e.message === 'cancelada') return; alert('No se pudo guardar la factura: ' + e.message + '\n(Revisa las reglas de Firebase de "pedidos" y "config".)'); });
 }
 
 window.addEventListener('afterprint', () => { $('printArea').innerHTML = ''; });
